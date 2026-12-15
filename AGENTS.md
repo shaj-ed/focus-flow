@@ -36,3 +36,47 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+
+# FocusFlow - Project Instructions
+
+## Project
+FocusFlow — a fictional SaaS productivity platform.
+This is a learning project focused on frontend engineering
+and agentic AI workflows.
+
+## Technology
+- Next.js with App Router
+- React
+- TypeScript
+- Tailwind CSS
+- Lucide React
+
+## Engineering Rules
+- Use TypeScript strictly.
+- Prefer Server Components by default.
+- Use Client Components only when interactivity requires them.
+- Keep components small and reusable where appropriate.
+- Avoid unnecessary abstractions and dependencies.
+- Avoid using `any`.
+- Follow accessible HTML semantics.
+- Support mobile, tablet, and desktop layouts.
+- Keep design tokens consistent.
+- Use meaningful component and variable names.
+- Avoid duplicated UI implementations.
+
+## UI Engineering
+- Follow the frontend-ui-engineering skill for UI tasks.
+- Load the skill before implementing UI changes.
+- Don't start implementation before requirements and
+  design direction are understood.
+- Don't invent design decisions without documenting them.
+- Avoid generic AI-generated landing page patterns.
+- Ensure loading, empty, and error states where relevant.
+
+## Verification
+- Run ESLint after implementation.
+- Run TypeScript checks.
+- Run a production build before considering the project complete.
+- Report verification results honestly.
+- Never claim a check passed without executing it.
