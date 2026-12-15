@@ -2,6 +2,17 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { Section } from "@/components/ui/section";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { plans } from "@/lib/pricing";
+
+/** Joins values the way the rest of the copy writes a row of items. */
+function sentenceList(items: readonly string[]) {
+  const last = items[items.length - 1];
+  if (!last) return "";
+
+  return items.length === 1
+    ? last
+    : `${items.slice(0, -1).join(", ")}, and ${last}`;
+}
 
 export function PricingTeaser() {
   return (
@@ -13,9 +24,10 @@ export function PricingTeaser() {
               A free plan that is actually usable.
             </SectionHeading>
             <p className="mt-4 max-w-2xl text-pretty text-body-lg leading-relaxed text-ink-muted">
-              One workspace, three active projects, and a week of history. Pro
-              adds calendar sync, focus insights, and a year of history for $12
-              a month, or $9 with annual billing.
+              Free gives you {sentenceList(plans.free.limits)}. Pro adds
+              calendar sync, focus insights, and a year of history for $
+              {plans.pro.monthly} a month, or ${plans.pro.annual} with annual
+              billing.
             </p>
           </div>
 
@@ -29,3 +41,4 @@ export function PricingTeaser() {
     </Section>
   );
 }
+
