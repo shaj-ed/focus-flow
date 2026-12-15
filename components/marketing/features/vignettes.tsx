@@ -239,9 +239,6 @@ export function ReviewVignette() {
               Project
             </th>
             <th scope="col" className="pb-2 text-right font-medium text-ink-muted">
-              Est.
-            </th>
-            <th scope="col" className="pb-2 text-right font-medium text-ink-muted">
               Actual
             </th>
             <th scope="col" className="pb-2 text-right font-medium text-ink-muted">
@@ -252,21 +249,18 @@ export function ReviewVignette() {
         <tbody>
           {reviewRows.map((row) => (
             <tr key={row.project} className="border-t border-line">
-              <th
-                scope="row"
-                className="py-2 pr-2 text-left font-normal text-ink"
-              >
-                {row.project}
+              <th scope="row" className="py-2 pr-2 text-left font-normal">
+                <span className="block text-ink">{row.project}</span>
+                <span className="block text-eyebrow tabular-nums text-ink-muted">
+                  est. {row.estimate}
+                </span>
               </th>
-              <td className="py-2 text-right tabular-nums text-ink-muted">
-                {row.estimate}
-              </td>
-              <td className="py-2 text-right tabular-nums text-ink">
+              <td className="whitespace-nowrap py-2 text-right tabular-nums text-ink">
                 {row.actual}
               </td>
               <td
                 className={cn(
-                  "py-2 text-right tabular-nums",
+                  "whitespace-nowrap py-2 text-right tabular-nums",
                   row.over ? "text-accent" : "text-ink-muted",
                 )}
               >
