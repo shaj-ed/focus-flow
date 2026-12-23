@@ -11,7 +11,7 @@ See [proposal.md](./proposal.md) for motivation and scope.
 - **Application shape:** Four static marketing routes (`/`, `/features`, `/pricing`, `/about`), generated `robots.txt` and `sitemap.xml`, a static not-found page, and an `error.tsx` client error boundary. The only client components are `MobileNav`, `BillingToggle`, and `app/error.tsx`. There are no remote fetches, Route Handlers, Server Actions, dynamic route segments, `cookies()`/`headers()`/`searchParams`, `next/image` usage, or environment-dependent data. Fonts are loaded at build time through `next/font/google`.
 - **Node.js and scripts:** `.nvmrc` pins Node `24`, `package.json` declares `engines.node: ">=24.0.0"`, and scripts are `dev`, `build`, `lint`, and `typecheck` (`next typegen && tsc --noEmit`). `start` is removed because `next start` is unsupported with static export.
 - **Static-export constraints from installed Next.js docs:** Metadata route handlers (`app/robots.ts`, `app/sitemap.ts`) must export `dynamic = "force-static"` under `output: "export"`. `trailingSlash: true` emits `<route>/index.html` so GitHub Pages serves directory-index routes. `basePath` prefixes Next.js links and assets but must be configured at build time. `public/.nojekyll` is copied into `out/` and prevents underscore-prefixed paths from being hidden by Jekyll-style processing.
-- **Git and hosting:** The repository is `shaj-ed/focus-flow` on GitHub with default branch `main`. GitHub Pages is not yet enabled and the workflow has not run live.
+- **Git and hosting:** The repository is `shaj-ed/focus-flow` on GitHub with default branch `main`. GitHub Pages is enabled with `build_type: workflow`; CI/CD run #3 on `ebc81fb` deployed successfully, and the site is live at `https://shaj-ed.github.io/focus-flow/`. A short-lived branch-based Pages setting produced a failed Jekyll run before the workflow source took over; the docs avoid Liquid delimiters so Markdown remains safe under Jekyll as well.
 
 ### Constraints
 
@@ -145,4 +145,4 @@ Create `.github/workflows/ci-cd.yml` triggering on:
 
 ## Open Questions
 
-None blocking. GitHub Pages enablement is a manual repository setting; custom domains, custom headers, and live deployment verification remain outside the local implementation.
+None blocking. GitHub Pages is enabled with **Source → GitHub Actions**, and the live deployment, routes, metadata files, and branded 404 have been verified. Custom domains, custom headers, and a rollback rehearsal remain outside the local implementation.

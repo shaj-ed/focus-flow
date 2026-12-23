@@ -28,12 +28,12 @@
 
 - [x] 5.1 Run `npm ci`, `npm run lint`, `npm run typecheck`, and `npm run build` from a clean generated state under Node 24; confirm all pass, all expected static files exist in `out/`, page markers are present, and the base-path build links/assets use `/focus-flow/` with trailing slashes.
 - [x] 5.2 Perform a static CI review: confirm workflow YAML parses, all remote actions are official GitHub actions pinned to full SHAs, the workflow has no `pull_request_target`, no repository secrets, no write permissions in `verify`, no install/build in `deploy`, and no stale SSH/Nginx files or references remain.
-- [x] 5.3 Record that live GitHub Actions execution and GitHub Pages publication require enabling Pages in repository settings and therefore were not verified locally.
+- [x] 5.3 Verify live GitHub Actions execution and GitHub Pages publication after enabling Pages with **Source → GitHub Actions**: run #3 passed `Verify` and `Deploy to GitHub Pages`, the live routes and metadata files return 200, and unknown paths return the branded 404.
 
 ## Workflow follow-up
 
-- [ ] Enable **Settings → Pages → Build and deployment → Source → GitHub Actions** in `shaj-ed/focus-flow`; check whether repository branch protection should require the `Verify` check on `main`.
-- [ ] Push the updated workflow to `main` (or dispatch it from `main` if already pushed) and confirm both `Verify` and `Deploy to GitHub Pages` jobs succeed.
-- [ ] Open the deployed Pages URL and confirm `/`, `/features/`, `/pricing/`, `/about/`, `/robots.txt`, `/sitemap.xml`, and an unknown path returning the branded 404 page, with assets loading under `/focus-flow/`.
+- [x] Enable **Settings → Pages → Build and deployment → Source → GitHub Actions** in `shaj-ed/focus-flow` (confirmed `build_type: workflow`); check whether repository branch protection should require the `Verify` check on `main`.
+- [x] Push the updated workflow to `main` and confirm both `Verify` and `Deploy to GitHub Pages` jobs succeed.
+- [x] Open the deployed Pages URL and confirm `/`, `/features/`, `/pricing/`, `/about/`, `/robots.txt`, `/sitemap.xml`, and an unknown path returning the branded 404 page, with assets loading under `/focus-flow/`.
 - [ ] Rehearse recovery by reverting a harmless commit on `main` (or manually dispatching the workflow from `main`) and confirm the Pages site updates to the intended content.
-- [ ] Archive the change (`openspec archive "add-cicd-pipeline"`) only after the live GitHub Pages deployment and recovery check are verified.
+- [ ] Archive the change (`openspec archive "add-cicd-pipeline"`) only after the recovery check is verified.

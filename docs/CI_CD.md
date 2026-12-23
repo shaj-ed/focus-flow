@@ -1,6 +1,6 @@
 # FocusFlow — CI/CD Runbook
 
-**Status:** Workflow implemented for GitHub Pages. Repository settings and the first live deployment are pending.
+**Status:** Workflow implemented and verified for GitHub Pages; the site is live at `https://shaj-ed.github.io/focus-flow/`.
 
 **Last updated:** 2026-12-24
 
@@ -42,11 +42,11 @@ Design choices:
 
 Workflow-level concurrency:
 
-```yaml
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.event_name, github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-```
+| Event | Group | Cancel in progress |
+| --- | --- | --- |
+| `pull_request` | `ci-pr-<number>` | `true` |
+| `push` | `push-<run_id>` | `false` |
+| `workflow_dispatch` | `workflow_dispatch-<run_id>` | `false` |
 
 - PR runs for the same PR share `ci-pr-<number>` and superseded runs are canceled.
 - Non-PR runs get a unique group (`push-<run_id>` or `workflow_dispatch-<run_id>`), so a new `main` push does not cancel a running verification or deployment.
@@ -74,7 +74,7 @@ There is no `pull_request_target` trigger, no repository secret, and no third-pa
 | Job | Display name | Runs when | Timeout | Environment |
 | --- | --- | --- | --- | --- |
 | `verify` | Verify | `pull_request` to `main`, `push` to `main`, or `workflow_dispatch` | 10 min | None |
-| `deploy` | Deploy to GitHub Pages | `needs: verify` succeeds, event is not `pull_request`, and ref is `refs/heads/main` | 10 min | `github-pages` (`url: ${{ steps.deployment.outputs.page_url }}`) |
+| `deploy` | Deploy to GitHub Pages | `needs: verify` succeeds, event is not `pull_request`, and ref is `refs/heads/main` | 10 min | `github-pages` (environment URL comes from `steps.deployment.outputs.page_url`) |
 
 ### 4.1 `verify`
 
@@ -180,6 +180,7 @@ There is no custom rollback workflow, release directory, or on-host retention in
 | --- | --- | --- |
 | Workflow does not run on a push | Push was to a branch other than `main`, or the workflow file is not on the default branch | Push or open a PR against `main`; confirm `.github/workflows/ci-cd.yml` exists on `main` |
 | `Deploy to GitHub Pages` fails or Pages URL returns 404 | Pages source is not set to **GitHub Actions** | Enable **Settings → Pages → Build and deployment → Source → GitHub Actions**, then dispatch the workflow from `main` |
+| Actions shows a failed `pages build and deployment` / `jekyll-build-pages` run | Pages was briefly set to deploy from a branch, so GitHub ran Jekyll over repository Markdown instead of the Next export | Confirm **Settings → Pages → Source → GitHub Actions** and use the `CI/CD` workflow for deployment; branch-based Jekyll builds are not part of this site |
 | Deploy job is skipped after `workflow_dispatch` | Workflow was dispatched from a branch other than `main` | Dispatch again with `main` selected |
 | CSS, JS, or fonts return 404 at `shaj-ed.github.io` | Build ran without the project base path, or a custom domain/root hosting was assumed | Run through the workflow on `main` so `NEXT_PUBLIC_BASE_PATH=/focus-flow` is set; check `out/index.html` for `/focus-flow/_next/` |
 | Links point to `/features` instead of `/focus-flow/features/` | Build was produced with an empty `NEXT_PUBLIC_BASE_PATH`, or `basePath`/`trailingSlash` was removed from `next.config.ts` | Restore the workflow base-path step and `next.config.ts` options, rebuild, and redeploy |
@@ -189,19 +190,21 @@ There is no custom rollback workflow, release directory, or on-host retention in
 | `npm ci` warns about engine versions locally | Local Node is older than `.nvmrc` / `engines.node >=24.0.0` | Switch to Node 24 (`nvm use`, `fnm use`, or equivalent) before installing |
 | Canonical/sitemap URLs show `focusflow.example` | Intentional fictional metadata in `lib/site.ts` | Leave as-is unless the project intentionally adopts a real domain |
 
-## 9. Verification status and first-deployment checklist
+## 9. Verification status
 
-Verified locally on 2026-12-24:
+Verified locally under Node 24.24.0:
 
-- `npm ci`, `npm run lint`, `npm run typecheck`, and `npm run build` succeed under Node 24.24.0.
+- `npm ci`, `npm run lint`, `npm run typecheck`, and `npm run build` succeed.
 - A build with `NEXT_PUBLIC_BASE_PATH=/focus-flow` emits `out/index.html`, `out/404.html`, `out/robots.txt`, `out/sitemap.xml`, `out/.nojekyll`, `out/features/index.html`, `out/pricing/index.html`, `out/about/index.html`, and `out/_next/static/`; page markers are present and links/assets use `/focus-flow/` with trailing slashes.
 - Workflow YAML parses; every remote action is an official GitHub action pinned to a full commit SHA; no `pull_request_target` trigger, repository secrets, install/build steps in `deploy`, or third-party actions exist.
 
-Not yet verified live (requires pushing and GitHub Pages enablement):
+Verified live on GitHub on 2026-12-24:
 
-- The workflow has not executed on GitHub yet: the previously pushed commit targeted `master` and the repository had no workflow runs and no GitHub Pages site configured when checked.
-- Enable **Settings → Pages → Source → GitHub Actions** if it is not already enabled, then push to `main` or dispatch the workflow from `main` and confirm both jobs succeed.
-- Confirm the deployed Pages URL shows Home, Features, Pricing, About, and the branded 404 page, and that `robots.txt` and `sitemap.xml` load under the base path.
-- Rehearse rollback by reverting a harmless commit (or re-running the workflow) and confirm the Pages deployment updates to the intended content.
+- Repository Pages is enabled with `build_type: workflow`. `CI/CD` run #3 on commit `ebc81fb` passed both `Verify` (including the Pages artifact upload) and `Deploy to GitHub Pages`.
+- `https://shaj-ed.github.io/focus-flow/`, `/focus-flow/features/`, `/focus-flow/pricing/`, `/focus-flow/about/`, `/focus-flow/robots.txt`, and `/focus-flow/sitemap.xml` return HTTP 200.
+- Unknown paths return the branded 404 page with HTTP 404, and HTML assets and internal links use `/focus-flow/` with trailing slashes.
+- A historical `pages build and deployment` run failed because GitHub Jekyll tried to parse Liquid-like syntax in `docs/CI_CD.md` while the repository was briefly on a branch-based Pages setting. Pages is now set to **GitHub Actions**, and the runbook no longer contains Liquid delimiters.
 
-Until those steps are complete, the workflow and documentation are reviewed and verified locally, but no live GitHub Actions deployment or GitHub Pages rollout has been observed.
+Not yet rehearsed:
+
+- Rollback by reverting a commit on `main` or manually dispatching the workflow from `main` remains an operational drill.
