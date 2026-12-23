@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 import { ClosingCta } from "@/components/marketing/closing-cta";
 import { FeatureProof } from "@/components/marketing/home/feature-proof";
 import { Hero } from "@/components/marketing/home/hero";
@@ -6,6 +8,14 @@ import { Problem } from "@/components/marketing/home/problem";
 import { Testimonial } from "@/components/marketing/home/testimonial";
 import { Workflow } from "@/components/marketing/home/workflow";
 import { ButtonLink } from "@/components/ui/button";
+import { pageMetadata } from "@/lib/metadata";
+import { site } from "@/lib/site";
+
+export const metadata: Metadata = pageMetadata({
+  title: { absolute: site.title },
+  description: site.description,
+  path: "/",
+});
 
 export default function HomePage() {
   return (

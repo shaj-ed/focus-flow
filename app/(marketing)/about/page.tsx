@@ -7,13 +7,15 @@ import { Working } from "@/components/marketing/about/working";
 import { ClosingCta } from "@/components/marketing/closing-cta";
 import { PageIntro } from "@/components/marketing/page-intro";
 import { ButtonLink, buttonStyles } from "@/components/ui/button";
+import { pageMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "About",
   description:
     "Why FocusFlow exists: attention is a design problem, not a discipline problem. Read the four principles, the timeline from a 2021 spreadsheet to today, and the four people behind the loop.",
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (

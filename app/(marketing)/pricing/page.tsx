@@ -11,13 +11,15 @@ import { ButtonLink, buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { Section } from "@/components/ui/section";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { pageMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Pricing",
   description:
     "Free, Pro, and Team plans for planning a realistic day. Start a 14-day Pro trial without a card, compare every row, and save 25% with annual billing.",
-};
+  path: "/pricing",
+});
 
 export default function PricingPage() {
   return (

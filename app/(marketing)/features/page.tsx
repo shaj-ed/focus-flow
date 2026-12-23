@@ -17,12 +17,14 @@ import {
 } from "@/components/marketing/features/vignettes";
 import { PageIntro } from "@/components/marketing/page-intro";
 import { ButtonLink } from "@/components/ui/button";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Features",
   description:
     "Capacity-aware planning, protected focus sessions, and an honest weekly review — how the three stages work together, where FocusFlow fits, and what it does not replace.",
-};
+  path: "/features",
+});
 
 const vignettes: Record<FeatureGroupId, ReactNode> = {
   plan: <PlanVignette />,
