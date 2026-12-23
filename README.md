@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FocusFlow
 
-## Getting Started
+A four-page marketing site for FocusFlow, a fictional SaaS product for people
+who want a realistic, protected day instead of another task list that ignores
+the calendar.
 
-First, run the development server:
+This is a learning project: the product, company, team, and prices are invented,
+and the code is written to practice frontend engineering and agentic AI
+workflows together.
+
+## Routes
+
+| Route | Page |
+| --- | --- |
+| `/` | Home: the problem, the three-stage loop, proof, and pricing teaser |
+| `/features` | The loop in detail: plan, protect, review, and where it fits |
+| `/pricing` | Free, Pro, and Team plans, a real billing toggle, comparison table, FAQ |
+| `/about` | Mission, principles, a short timeline, the team, and how we work |
+
+`/sitemap.xml` and `/robots.txt` are generated from `app/sitemap.ts` and
+`app/robots.ts`. Unknown routes render a branded 404; runtime failures render a
+boundary that retries or links home.
+
+## Stack
+
+- Next.js 16 (App Router) with `typedRoutes`, `cacheComponents`, and
+  `partialPrefetching`
+- React 19 and TypeScript 5 in strict mode
+- Tailwind CSS 4 with design tokens in `app/globals.css`
+- `next/font` for Geist Sans (UI) and Newsreader (display)
+- Lucide React for the few interface icons
+
+There is no backend, auth, checkout, or analytics. Pricing CTAs are `mailto:`
+links, and every price and limit comes from `lib/pricing.ts`.
+
+## Getting started
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server with hot reload |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript without emitting |
 
-## Learn More
+## Structure
 
-To learn more about Next.js, take a look at the following resources:
+```text
+app/                 Routes, layout, metadata routes, 404 and error states
+components/site/     Header, footer, mobile nav, skip link, wordmark
+components/ui/       Button, container, section, heading, eyebrow, surface
+components/marketing/ Page sections; one folder per page plus shared bands
+lib/                 Site metadata, page metadata helper, pricing data, cn
+docs/                Brief, architecture, implementation plan
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Client components are limited to the mobile navigation, the pricing billing
+toggle, and the error boundary React requires. Everything else renders on the
+server.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Docs
 
-## Deploy on Vercel
+- [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md) — audience, voice, page
+  requirements, and the patterns this site deliberately rejects
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — stack decisions, client
+  boundaries, design system, accessibility rules
+- [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) — phases, tasks,
+  and approval gates
+- [`AGENTS.md`](AGENTS.md) — working rules for this repository
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scope
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+FocusFlow is fiction. The `.example` domain, the prices, the staff, and the
+customer quote are placeholders, and the UI does not pretend otherwise: there
+are no fake countdowns, hidden fees, testimonials from invented logos, or dead
+links to a product that does not exist.

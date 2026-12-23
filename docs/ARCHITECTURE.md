@@ -145,6 +145,7 @@ components/
 │  ├─ site-header.tsx
 │  ├─ site-footer.tsx
 │  ├─ mobile-nav.tsx          # client
+│  ├─ skip-link.tsx
 │  └─ logo.tsx
 ├─ ui/
 │  ├─ button.tsx              # Button + ButtonLink + shared styles
@@ -172,16 +173,19 @@ components/
    │  ├─ plan-card.tsx
    │  ├─ plan-grid.tsx
    │  ├─ billing-toggle.tsx   # client
-   │  ├─ comparison-table.tsx
+   │  ├─ trial-note.tsx
+    │  ├─ comparison-table.tsx
    │  └─ faq.tsx
    └─ about/
       ├─ principles.tsx
       ├─ story.tsx
       ├─ team.tsx
+       ├─ working.tsx
       └─ content.ts
 
 lib/
 ├─ site.ts                    # Site metadata, nav, footer links
+├─ metadata.ts                # Shared page metadata (canonical, social)
 ├─ pricing.ts                 # Plan, comparison, FAQ data
 └─ cn.ts                      # Tiny class-name helper
 ```
@@ -216,6 +220,7 @@ There is no CMS in v1. Content is local and typed.
 | Location | Owns | Why |
 |---|---|---|
 | `lib/site.ts` | Site name, description, navigation, footer groups | Shared by every route |
+| `lib/metadata.ts` | Per-page title, description, canonical and social fields | One call per route keeps the head complete |
 | `lib/pricing.ts` | `Plan`, `BillingPeriod`, comparison rows, FAQs | Shared by Home teaser and Pricing page |
 | `components/marketing/<page>/content.ts` | Page-specific structured content | Keeps data next to the sections that render it |
 | Section components | Unique prose and layout | Copy that appears once does not need a data abstraction |
