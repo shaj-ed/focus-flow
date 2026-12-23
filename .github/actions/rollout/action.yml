@@ -1,0 +1,39 @@
+name: Roll out static release
+description: >-
+  Deploy a verified static artifact or activate an existing release on a
+  self-managed host over pinned SSH, with smoke checks and automatic rollback.
+
+inputs:
+  mode:
+    description: "'deploy' to upload and activate the artifact, or 'rollback' to activate an existing release."
+    required: true
+  sha:
+    description: Full 40-character lowercase commit SHA identifying the release.
+    required: true
+  artifact_dir:
+    description: Directory containing the downloaded static artifact. Required in deploy mode.
+    required: false
+    default: ""
+
+outputs:
+  outcome:
+    description: Final rollout outcome.
+    value: ${{ steps.rollout.outputs.outcome }}
+  previous_release:
+    description: Release SHA that was active before this run, if any.
+    value: ${{ steps.rollout.outputs.previous_release }}
+  active_release:
+    description: Release SHA active after this run, if known.
+    value: ${{ steps.rollout.outputs.active_release }}
+
+runs:
+  using: composite
+  steps:
+    - name: Execute rollout
+      id: rollout
+      shell: bash
+      env:
+        ROLLOUT_MODE: ${{ inputs.mode }}
+        ROLLOUT_SHA: ${{ inputs.sha }}
+        ROLLOUT_ARTIFACT_DIR: ${{ inputs.artifact_dir }}
+      run: bash "$GITHUB_ACTION_PATH/rollout.sh"

@@ -1,8 +1,10 @@
 # FocusFlow — Architecture
 
-**Status:** v0.1 — proposed for approval  
-**Last updated:** 2026-12-07  
-**Related:** [PROJECT_BRIEF.md](./PROJECT_BRIEF.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
+**Status:** v0.2 — implemented; static export and CI/CD added
+
+**Last updated:** 2026-12-24
+
+**Related:** [PROJECT_BRIEF.md](./PROJECT_BRIEF.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) · [CI_CD.md](./CI_CD.md)
 
 ## 1. Context and constraints
 
@@ -14,19 +16,23 @@ FocusFlow is a four-page marketing site built on the existing Next.js starter.
 | React | React `19.3.1` | Server/Client boundary is explicit and first-class |
 | Language | TypeScript with `strict: true` | No `any`; model content and props explicitly |
 | Styling | Tailwind CSS `4.3.3`, CSS-first | Define design tokens in `globals.css`, not a JS config |
-| Caching | `cacheComponents: true` | Pages should stay prerenderable; avoid uncached dynamic data |
-| Prefetching | `partialPrefetching: true` | Static route shells can be prefetched safely |
+| Rendering | `output: "export"` static export | `next build` pre-renders the four pages, 404, error boundary, `robots.txt`, and `sitemap.xml` to `out/`; production serves static files with no Node.js runtime |
+| Rendering mode | Static export only | Next.js server-only features and PPR/cache/prefetch flags that reject `output: "export"` are not enabled; `app/robots.ts` and `app/sitemap.ts` declare `dynamic = "force-static"` |
+| Node.js | Node.js 24 LTS in `.nvmrc`; `engines.node >=24.0.0` | CI installs Node 24 and caches npm; the production host needs no Node runtime |
 | Backend | None | No auth, database, API routes, or checkout |
-| Verification | ESLint and build scripts exist | Add a `typecheck` script; do not add a test framework just to verify |
-| Icons | `lucide-react` is listed in `AGENTS.md` but not installed | Install it as an explicit foundation task |
+| Verification | `lint`, self-contained `typecheck` (`next typegen && tsc --noEmit`), and static-export `build` scripts exist; no test framework | CI runs `npm ci`, lint, typecheck, and build; static-output checks act as the build gate |
+| CI/CD | `.github/workflows/ci-cd.yml` and `.github/actions/rollout` | PR verification, artifact promotion from `master`, protected `production` rollout over SSH, smoke checks, and rollback; see [CI_CD.md](./CI_CD.md) |
+| Icons | `lucide-react` is installed | Use named imports only; decorative icons `aria-hidden`, icon-only controls need `aria-label` |
 
 The architecture is intentionally small. The goal is a polished marketing site that demonstrates correct boundaries, tokens, accessibility, and responsive behavior, not a miniature SaaS product.
+
+Static export replaced the initial PPR design from earlier drafts. `cacheComponents` and `partialPrefetching` are not enabled because Next.js does not support them with `output: "export"`; the two metadata route handlers opt into static generation with `export const dynamic = "force-static"`.
 
 ## 2. System shape
 
 ```text
 Browser
-  └─ Next.js App Router (static prerender)
+  └─ Next.js App Router (pre-rendered at build time)
       ├─ Root layout
       │   ├─ <html lang="en">
       │   ├─ next/font variables
@@ -44,7 +50,7 @@ Browser
           └─ SiteFooter
 ```
 
-There is no API layer. Content is local, typed, and static. The only browser state is navigation visibility and the selected billing period.
+There is no API layer. Content is local, typed, and static. The only browser state is navigation visibility and the selected billing period. `next build` emits the whole shell as static files in `out/`; Nginx serves them from the host's `current` release symlink, so no Node.js process runs in production.
 
 ## 3. Route map
 
@@ -52,12 +58,14 @@ There is no API layer. Content is local, typed, and static. The only browser sta
 |---|---|---|---|
 | `/` | `app/(marketing)/page.tsx` | Static | None |
 | `/features` | `app/(marketing)/features/page.tsx` | Static | None |
-| `/pricing` | `app/(marketing)/pricing/page.tsx` | Static shell | `BillingToggle` |
+| `/pricing` | `app/(marketing)/pricing/page.tsx` | Static | `BillingToggle` |
 | `/about` | `app/(marketing)/about/page.tsx` | Static | None |
 | Unknown route | `app/not-found.tsx` | Static | None |
-| Runtime error | `app/error.tsx` | Client error boundary | Required by React |
+| Runtime error | `app/error.tsx` | Static shell + client error boundary | Required by React |
 
 The route group `(marketing)` keeps the URL clean while allowing a future `(app)` or `(auth)` group to have a different shell.
+
+Every route is exported as static HTML in `out/`; only the client islands hydrate. `robots.txt` and `sitemap.xml` are static metadata-route outputs generated at build time.
 
 ## 4. Rendering strategy
 
@@ -65,16 +73,16 @@ The route group `(marketing)` keeps the URL clean while allowing a future `(app)
 
 Every page, section, and content component is a Server Component by default. Components only become Client Components when they need state, event handlers, effects, or browser APIs.
 
-### Static by default
+### Static export
 
-The marketing pages must remain prerenderable:
+`next.config.ts` sets `output: "export"`, so every page and metadata route is rendered at build time into `out/`. The marketing pages must remain prerenderable:
 
 - No `cookies()`, `headers()`, `searchParams`, or request-time data.
 - No `Date.now()`, `Math.random()`, or locale-dependent output during render.
 - No remote fetches.
 - No `use cache` needed because there is no data layer.
 
-This keeps the pages cacheable, fast, and compatible with `partialPrefetching`.
+This keeps every page exportable as static HTML and cacheable by any static host. `cacheComponents` and `partialPrefetching` from the initial draft are not enabled because Next.js does not support them with static export. `app/robots.ts` and `app/sitemap.ts` export `dynamic = "force-static"` so their metadata routes are collected during export. Server-only Next.js APIs (Route Handlers, Server Actions, ISR, request-time rendering, and runtime image optimization) are out of scope for this static deployment; adding a request-time feature requires revisiting the deployment design.
 
 ### Client boundaries
 
@@ -582,14 +590,18 @@ Interactive components must have visible hover, focus, active, and disabled stat
 
 | Check | Command | When |
 |---|---|---|
-| Lint | `npm run lint` | Every task |
-| TypeScript | `npm run typecheck` (added in the plan) | Every task after foundation |
-| Production build | `npm run build` | Each phase gate and before release |
+| Runtime | Node.js 24 LTS via `.nvmrc` (`engines.node >=24.0.0`) | Local development and CI; `actions/setup-node` reads `.nvmrc` |
+| Install | `npm ci` | Clean checkout and CI; uses `package-lock.json` |
+| Lint | `npm run lint` | Every task; CI `verify` |
+| TypeScript | `npm run typecheck` (`next typegen && tsc --noEmit`) | Every task after foundation and CI `verify`; self-contained on a clean checkout with no `.next` directory |
+| Production build | `npm run build` (static export to `out/`) | Each phase gate, before release, and CI `verify`; metadata routes declare `force-static` |
+| Preview export | `npx serve out` (or any static file server) | After `npm run build` for local review; there is no `start` script and `next start` is unsupported with static export |
 | Dev server | `npm run dev` | Visual and keyboard checks |
 | Accessibility | Browser Lighthouse / axe | Page QA gates and final audit |
 | Responsive | Browser at 320/768/1024/1440 | Page QA gates and final audit |
+| CI/CD | `.github/workflows/ci-cd.yml` | PRs to `master` and pushes to `master`; see [CI_CD.md](./CI_CD.md) for deployment, rollback, and host setup |
 
-No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the project later needs automated component tests, that is a separate decision with its own trade-offs.
+No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the project later needs automated component tests, that is a separate decision with its own trade-offs. The automated CI gate is therefore `npm ci`, lint, route-aware type checking, the static-export build, and static-output checks.
 
 ## 13. Decision log
 
@@ -612,6 +624,8 @@ No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the
 | Cap display type at 76 px | A larger 84 px+ hero | Keeps the day-plan artifact in the first viewport | Slightly less dramatic headline |
 | Two-font system: Newsreader + Geist Sans | A third monospace family for timestamps and labels | One family pair covers display, editorial emphasis, body, labels, and metrics; monospace was reading as code rather than as a quiet field note | Less visual distinction between labels and body; hierarchy must come from size, weight, tracking, and color |
 | Separate `--color-danger` token | Reuse the clay accent for errors | Clay is an annotation color; errors need their own semantic token | One more token to maintain |
+| Static export to a self-managed Nginx host | Self-managed Node server (`next start`), static hosting/CDN | All routes are build-time static; no production Node runtime; atomic release/rollback over SSH | Next.js server-only features and flags incompatible with `output: "export"` are unavailable; Nginx must map clean URLs and the 404 page |
+| GitHub Actions CI/CD with one local rollout action | `workflow_run` deploy workflow, third-party deploy actions, Vercel or another managed platform | Build once on `master`, promote the same artifact behind a protected `production` environment, one shared rollout implementation, no extra dependencies | GitHub environment/branch protection and host provisioning are manual; live rollout needs a real host |
 
 ## 14. Risks and mitigations
 
@@ -631,6 +645,9 @@ No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the
 | Danger and accent colors are visually confused | Keep clay for annotations and `--color-danger` for errors; never use color alone to signal failure |
 | Over-abstraction of UI primitives | Add a primitive only after a second real use |
 | Next.js 16 API differences | Read the versioned docs in `node_modules/next/dist/docs/` before each implementation phase |
+| Static export removes server-only Next.js features | Keep request-time data out of the marketing site; choose a Node/serverless target in a new change if dynamic features are needed |
+| Production host, SSH, or Nginx configuration drifts | Follow the host layout and Nginx rules in [CI_CD.md](./CI_CD.md); strict host-key checking, smoke checks, automatic restore, and the manual rollback runbook contain mistakes |
+| Deployment credentials leak or are lost | Scope secrets to the `production` environment, keep workflow token permissions read-only, use temporary mode-600 SSH files, and follow the rotation procedure in [CI_CD.md](./CI_CD.md) |
 | Scope creep into auth, CMS, blog, or dark mode | Keep the non-goals visible in the brief and plan |
 
 ## 15. Deferred work
