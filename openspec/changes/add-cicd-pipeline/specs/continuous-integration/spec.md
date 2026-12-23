@@ -2,17 +2,17 @@
 
 ## Purpose
 
-Provides repeatable validation of every proposed change and produces one verified static production artifact from the `master` branch for later deployment.
+Provides repeatable validation of every proposed change and produces one verified GitHub Pages artifact from the `main` branch for deployment.
 
 ## ADDED Requirements
 
 ### Requirement: Pull request verification
 
-The pipeline SHALL verify linting, TypeScript types, and a production static build for every pull request targeting `master`, and SHALL report each result as a status check on the pull request's head commit.
+The pipeline SHALL verify linting, TypeScript types, and a production static build for every pull request targeting `main`, and SHALL report each result as a status check on the pull request's head commit.
 
 #### Scenario: Pull request is opened or updated
 
-- **WHEN** a pull request targeting `master` is opened, synchronized, or reopened
+- **WHEN** a pull request targeting `main` is opened, synchronized, or reopened
 - **THEN** the pipeline runs lint, type, and build verification for that head commit and reports the results on the pull request
 
 #### Scenario: A required check fails
@@ -23,7 +23,7 @@ The pipeline SHALL verify linting, TypeScript types, and a production static bui
 #### Scenario: Validation succeeds
 
 - **WHEN** linting, type checking, and the production build all succeed for a pull request
-- **THEN** all reported validation checks succeed
+- **THEN** all reported validation checks succeed and no Pages artifact is uploaded
 
 ### Requirement: Route-aware type checking
 
@@ -53,63 +53,73 @@ CI installs SHALL use the committed npm lockfile so the dependency graph is iden
 - **WHEN** the committed manifest and lockfile are consistent
 - **THEN** CI installs dependencies without updating the lockfile
 
-### Requirement: Static production build in CI
+### Requirement: Static production build for GitHub Pages
 
-CI SHALL build a production static export and fail the workflow if the build fails or does not produce static output.
+CI SHALL build a production static export using the GitHub Pages project base path and `trailingSlash: true`, and SHALL fail the workflow if the build fails or does not produce the expected static output.
 
-#### Scenario: Build succeeds
+#### Scenario: Build succeeds for a project site
 
-- **WHEN** the production build completes successfully
-- **THEN** CI contains a static export of all public routes, the not-found page, `robots.txt`, and `sitemap.xml`
+- **WHEN** the production build completes successfully for a repository other than `<owner>.github.io`
+- **THEN** CI produces `out/` with `index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `.nojekyll`, `features/index.html`, `pricing/index.html`, `about/index.html`, and `_next/static/`, with links and assets prefixed by the repository base path
 
-#### Scenario: Build fails
+#### Scenario: Build succeeds for a user or organization site
 
-- **WHEN** the production build exits with an error or produces no static output
-- **THEN** the CI workflow fails and no artifact is made available for deployment
+- **WHEN** the production build runs for a repository named `<owner>.github.io`
+- **THEN** the base path is empty and the static export uses root-relative URLs
 
-### Requirement: One verified artifact per `master` commit
+#### Scenario: Build fails or output is incomplete
 
-A successful `master` workflow SHALL produce exactly one deployable artifact labeled with the full commit SHA, and downstream deployment SHALL use that artifact without rebuilding the application.
+- **WHEN** the production build exits with an error or a required static file or page marker is missing
+- **THEN** the CI workflow fails and no Pages artifact is made available for deployment
 
-#### Scenario: Change lands on `master`
+### Requirement: One verified Pages artifact per `main` run
 
-- **WHEN** a commit is pushed to `master` and all verification checks succeed
-- **THEN** the workflow uploads one production static artifact whose identity includes the commit SHA
+A successful non-pull-request workflow from `main` SHALL upload exactly one deployable Pages artifact from the verified build, and deployment SHALL use that artifact without rebuilding.
+
+#### Scenario: Change lands on `main`
+
+- **WHEN** a commit is pushed to `main` and all verification checks succeed
+- **THEN** the workflow uploads the verified `out/` directory as the `github-pages` artifact, including hidden files such as `.nojekyll`
 
 #### Scenario: Deployment consumes the artifact
 
-- **WHEN** the deployment job runs for a `master` workflow
-- **THEN** it downloads the artifact produced by that workflow and does not run installation or a Next.js build
+- **WHEN** the deployment job runs for a `main` workflow
+- **THEN** it deploys the artifact uploaded by that workflow and does not check out the repository, install dependencies, or run a Next.js build
 
-#### Scenario: Verification fails on `master`
+#### Scenario: Verification fails on `main`
 
-- **WHEN** any verification check fails for a commit on `master`
-- **THEN** no deployable artifact is uploaded and deployment is not triggered
+- **WHEN** any verification check fails for a commit on `main`
+- **THEN** no Pages artifact is uploaded and the deployment job does not run
+
+#### Scenario: Workflow is dispatched from a non-`main` branch
+
+- **WHEN** a manual dispatch runs from a branch other than `main`
+- **THEN** verification runs but artifact upload and deployment are skipped
 
 ### Requirement: Superseded pull request runs stop
 
-The pipeline SHALL cancel an in-progress pull-request validation run when a newer commit is pushed to the same pull request, while production deployment runs are not cancelled by newer activity.
+The pipeline SHALL cancel an in-progress pull-request validation run when a newer commit is pushed to the same pull request, while production deployment jobs are not cancelled by newer activity.
 
 #### Scenario: New commit is pushed to a pull request
 
 - **WHEN** a pull request already has an in-progress validation run and a newer commit is pushed
 - **THEN** the older run is cancelled and validation starts for the newer head commit
 
-#### Scenario: Main deployment is in progress
+#### Scenario: A deployment is in progress
 
-- **WHEN** a production deployment is running and another commit lands on `master`
-- **THEN** the running deployment is allowed to finish and the newer deployment waits for it
+- **WHEN** a GitHub Pages deployment is running and another commit lands on `main`
+- **THEN** the running deployment is allowed to finish, subject to the dedicated Pages concurrency group in the deployment spec
 
 ### Requirement: Least-privilege CI execution
 
-CI validation jobs SHALL use a read-only repository token and SHALL NOT receive deployment credentials.
+CI validation jobs SHALL use a read-only repository token and SHALL NOT receive Pages write permission, OIDC token permission, or deployment credentials.
 
 #### Scenario: Pull request job executes
 
 - **WHEN** a validation job runs for a pull request, including one from a fork
-- **THEN** its token can read repository contents only and no deployment secrets are available to it
+- **THEN** its token can read repository contents only, it cannot upload or deploy a Pages artifact, and no deployment secrets are available to it
 
 #### Scenario: Workflow logs are produced
 
 - **WHEN** CI commands emit output
-- **THEN** no secret value appears in logs or uploaded artifacts
+- **THEN** no secret or deployment token value appears in logs or uploaded artifacts

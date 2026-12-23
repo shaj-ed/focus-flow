@@ -2,160 +2,124 @@
 
 ## Purpose
 
-Delivers the verified static production artifact from the `master` branch to a production host with gated rollout, health verification, and rollback while keeping deployment credentials scoped to production jobs.
+Delivers the verified static production artifact from the `main` branch to GitHub Pages with scoped permissions, correct project-site paths, serialized deployments, and rollback through source control.
 
 ## ADDED Requirements
 
-### Requirement: Deployment follows verified `master` CI
+### Requirement: Deployment follows verified `main` CI
 
-Production deployment SHALL be triggered only by a successful `master` CI workflow or an authorized manual production dispatch; pull requests and failed or cancelled CI runs MUST NOT deploy.
+GitHub Pages deployment SHALL run only after the `verify` job succeeds for a `push` to `main` or an authorized manual dispatch from `main`; pull requests, failed runs, cancelled runs, and non-`main` branches MUST NOT deploy.
 
 #### Scenario: Pull request passes validation
 
-- **WHEN** a pull request's CI workflow succeeds
-- **THEN** no production deployment job runs
+- **WHEN** a pull request's verification job succeeds
+- **THEN** no deployment job runs and no Pages artifact is uploaded
 
-#### Scenario: `master` CI succeeds
+#### Scenario: `main` push or manual dispatch succeeds
 
-- **WHEN** a `master` CI workflow completes successfully
-- **THEN** the production deployment workflow becomes eligible to run for that commit
+- **WHEN** the workflow runs from `refs/heads/main` and `verify` succeeds
+- **THEN** the deployment job becomes eligible to run for that workflow run
 
-#### Scenario: `master` CI fails or is cancelled
+#### Scenario: Verification fails or is cancelled
 
-- **WHEN** a `master` CI workflow fails or is cancelled
-- **THEN** production deployment does not run for that commit
+- **WHEN** verification fails or is cancelled for a commit on `main`
+- **THEN** deployment does not run for that commit and the previously deployed Pages content remains live
 
-### Requirement: Protected production environment
+#### Scenario: Manual dispatch targets another branch
 
-Every production deployment job SHALL target a protected GitHub `production` environment with required reviewers and deployment branches restricted to `master`.
+- **WHEN** the workflow is dispatched from a branch other than `main`
+- **THEN** the deployment job is skipped
 
-#### Scenario: Deployment awaits approval
+### Requirement: GitHub Pages deployment environment and scoped permissions
 
-- **WHEN** a deployment run reaches the production job and required reviewers have not approved it
-- **THEN** no deployment command executes until an authorized reviewer approves the run
+The deployment job SHALL target the `github-pages` environment, declare only the permissions needed for Pages publication, and rely on no long-lived deployment secrets.
 
-#### Scenario: Non-`master` ref requests production
+#### Scenario: Deployment job runs
 
-- **WHEN** a workflow from a branch other than `master` attempts to use the production environment
-- **THEN** the environment rejects the deployment
+- **WHEN** the deployment job starts
+- **THEN** it has `pages: write` and `id-token: write` permissions, targets the `github-pages` environment, and uses the `github-pages` artifact
 
-### Requirement: Artifact-only rollout
+#### Scenario: Verification job runs
 
-Deployment SHALL use only the immutable static artifact produced by the triggering successful `master` CI workflow and MUST NOT reinstall dependencies or rebuild application code.
+- **WHEN** the verification job runs
+- **THEN** it has only `contents: read` permission and no `pages: write`, `id-token: write`, or custom deployment secrets
 
-#### Scenario: Artifact identity matches the run
+### Requirement: Artifact-only deployment
 
-- **WHEN** the deployment job downloads its artifact
-- **THEN** the artifact name and recorded commit SHA match the triggering workflow's commit and the files being uploaded are that artifact's static output
+The deployment job SHALL deploy only the static artifact uploaded by the same verified workflow run and MUST NOT check out source code, install dependencies, or rebuild application code.
 
-#### Scenario: Artifact is missing or incomplete
+#### Scenario: Deployment job steps execute
 
-- **WHEN** the expected artifact cannot be downloaded or fails its integrity check
-- **THEN** deployment fails before changing the active production release
+- **WHEN** the deployment job executes
+- **THEN** it invokes `actions/deploy-pages` without a checkout, dependency installation, or build command
 
-### Requirement: Isolated releases with atomic activation
+#### Scenario: Artifact is missing
 
-Each deployment SHALL upload files into a new commit-addressed release directory and activate the release with an atomic switch so that a partially uploaded release is never served to users.
+- **WHEN** the expected `github-pages` artifact is missing or incomplete
+- **THEN** deployment fails and the previous GitHub Pages deployment remains active
 
-#### Scenario: Upload is interrupted
+### Requirement: Correct GitHub Pages project-site paths
 
-- **WHEN** transfer to the new release directory fails partway through
-- **THEN** the previously active release remains served unchanged
+The build SHALL set the Next.js base path for the repository's GitHub Pages URL and use trailing-slash directory indexes so routes, assets, and the branded 404 page resolve on GitHub Pages.
 
-#### Scenario: Upload completes
+#### Scenario: Project site is built
 
-- **WHEN** the new release directory is complete and verified
-- **THEN** the active release switches to it atomically and requests immediately resolve to the new files
+- **WHEN** the repository is a project site such as `<owner>/<repo>`
+- **THEN** the build uses `/<repo>` as `basePath`, exported links and `_next/` assets include that prefix, and routes are emitted as directory indexes such as `features/index.html` and loaded at `/repo/features/`
 
-### Requirement: Post-deployment smoke verification
+#### Scenario: Unknown route is requested
 
-After activating a release, the pipeline SHALL request the production site over HTTPS for the home page and at least one non-root route and verify a successful response with content from the deployed build.
+- **WHEN** a visitor requests a path that does not exist under the project site
+- **THEN** GitHub Pages serves the exported branded `404.html`, whose assets and links resolve under the base path
 
-#### Scenario: Release is healthy
+#### Scenario: GitHub Pages is not configured
 
-- **WHEN** activation succeeds and every smoke request returns the expected status and page marker
-- **THEN** the deployment is marked successful and the release is recorded as the active known-good release
+- **WHEN** the repository's Pages source is not set to GitHub Actions
+- **THEN** deployment cannot publish and the runbook documents enabling **Settings → Pages → Source → GitHub Actions**
 
-#### Scenario: Release is unhealthy
+### Requirement: Serialized GitHub Pages deployments
 
-- **WHEN** activation fails or any smoke request returns an unexpected status or content
-- **THEN** the deployment is marked failed and rollback begins automatically
+The pipeline SHALL allow at most one GitHub Pages deployment at a time and SHALL NOT cancel an in-progress deployment when a newer deployment is requested.
 
-### Requirement: Automatic rollback
+#### Scenario: Another deployment is requested during publication
 
-If activation or smoke verification fails and a previous known-good release exists, the pipeline SHALL restore that release automatically before reporting the failure.
+- **WHEN** a second workflow run from `main` reaches the deployment job while the first is publishing
+- **THEN** the second run waits in the `github-pages` concurrency group and starts only after the active deployment finishes
 
-#### Scenario: Smoke check fails with a previous release
+#### Scenario: Several deployments queue
 
-- **WHEN** the new release fails smoke verification and a previous active release exists
-- **THEN** the pipeline atomically restores the previous release and reports the deployment as failed
+- **WHEN** more than one newer deployment is pending in the `github-pages` group
+- **THEN** GitHub retains the newest pending run and supersedes older pending runs without interrupting the active deployment
 
-#### Scenario: First deployment fails
+### Requirement: Rollback and recovery through `main`
 
-- **WHEN** the first release on a host fails activation or smoke verification and no previous release exists
-- **THEN** the pipeline reports the failure without leaving a partially active release
+Operators SHALL be able to restore earlier content by reverting on `main` or manually dispatching the workflow from `main`, with the same verification and artifact-only deployment path.
 
-### Requirement: Manual rollback
+#### Scenario: A deployed change is defective
 
-An authorized operator SHALL be able to dispatch the production workflow to activate a previously deployed release identified by commit SHA, without rebuilding, and that rollback SHALL pass the same smoke verification.
+- **WHEN** an operator reverts the offending commit on `main` and pushes
+- **THEN** the workflow verifies the reverted commit, uploads its static artifact, and deploys it to GitHub Pages
 
-#### Scenario: Operator restores an earlier release
+#### Scenario: Operator redeploys the current `main` commit
 
-- **WHEN** an authorized operator dispatches the workflow with a commit SHA recorded as a deployed release
-- **THEN** that release is activated, smoke-verified, and recorded as the active release
+- **WHEN** an operator runs the workflow manually from the `main` branch
+- **THEN** the workflow verifies the current commit, uploads a fresh Pages artifact, and deploys it
 
-#### Scenario: Operator requests an unknown release
+#### Scenario: Rollback is requested outside `main`
 
-- **WHEN** the dispatch names a commit SHA with no recorded release directory on the host
-- **THEN** the workflow fails without changing the active release
+- **WHEN** an operator attempts to dispatch the workflow from another branch
+- **THEN** verification runs but nothing is uploaded or deployed
 
-### Requirement: Serialized production deployments
+### Requirement: Credential-free deployment boundary
 
-The pipeline SHALL allow at most one production release activation at a time and SHALL queue, rather than cancel, a newer deployment while activation or verification is in progress.
+Deployment SHALL NOT require SSH keys, hosting passwords, repository secrets, or self-managed host configuration, and credentials SHALL NOT appear in logs, artifacts, or the repository.
 
-#### Scenario: Another deployment is requested during rollout
+#### Scenario: Repository and workflow are inspected
 
-- **WHEN** a second production deployment is triggered while the first is deploying or verifying
-- **THEN** the second run waits and begins activation only after the first run finishes
+- **WHEN** the repository and workflow files are reviewed
+- **THEN** no deployment secrets, private keys, host variables, or SSH/Nginx deployment scripts are present, and only the GitHub-managed `github-pages` token permissions are used for publication
 
-### Requirement: Scoped deployment credentials
+#### Scenario: Pull request job executes
 
-Deployment credentials SHALL be available only to the production deployment job after environment gating, MUST NOT be passed to CI or pull-request jobs, and MUST NOT appear in logs, artifacts, or the repository.
-
-#### Scenario: CI or pull-request job executes
-
-- **WHEN** a CI validation job runs
-- **THEN** no SSH private key, host credential, or production token is available to that job
-
-#### Scenario: Deployment logs are published
-
-- **WHEN** the deployment job emits command output
-- **THEN** credentials and secret-derived values are masked or excluded
-
-### Requirement: Host identity and least-privilege access
-
-The deployment SHALL verify the production host's SSH key against a pinned known-host entry and SHALL log in with a dedicated non-root account whose write access is limited to the release root.
-
-#### Scenario: Host key does not match
-
-- **WHEN** the host presents a key that differs from the pinned known-host entry
-- **THEN** the connection is rejected before any deployment command runs
-
-#### Scenario: Deployment account is compromised or misused
-
-- **WHEN** the deployment account attempts to write outside its release root or run privileged commands
-- **THEN** host permissions deny the operation
-
-### Requirement: Release audit and retention
-
-Every deployment SHALL record the commit SHA, workflow run, actor, timestamp, and previous active release in the workflow summary and on-host metadata, and the host SHALL retain recent successful releases for rollback without pruning the active or previous release.
-
-#### Scenario: Deployment completes
-
-- **WHEN** a deployment succeeds or rolls back
-- **THEN** the workflow summary identifies the deployed commit, source run, actor, outcome, and previous release
-
-#### Scenario: Old releases are pruned
-
-- **WHEN** the number of retained release directories exceeds the configured retention limit
-- **THEN** only releases older than the retention window are removed, and the active and immediately previous known-good releases are always kept
+- **WHEN** a pull-request verification job runs
+- **THEN** no `github-pages` deployment credential or write token is available to it

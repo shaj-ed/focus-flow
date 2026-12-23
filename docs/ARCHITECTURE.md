@@ -1,6 +1,6 @@
 # FocusFlow — Architecture
 
-**Status:** v0.2 — implemented; static export and CI/CD added
+**Status:** v0.2 — implemented; static export and GitHub Pages CI/CD added
 
 **Last updated:** 2026-12-24
 
@@ -16,12 +16,12 @@ FocusFlow is a four-page marketing site built on the existing Next.js starter.
 | React | React `19.3.1` | Server/Client boundary is explicit and first-class |
 | Language | TypeScript with `strict: true` | No `any`; model content and props explicitly |
 | Styling | Tailwind CSS `4.3.3`, CSS-first | Define design tokens in `globals.css`, not a JS config |
-| Rendering | `output: "export"` static export | `next build` pre-renders the four pages, 404, error boundary, `robots.txt`, and `sitemap.xml` to `out/`; production serves static files with no Node.js runtime |
+| Rendering | `output: "export"`, `basePath`, `trailingSlash: true` | `next build` pre-renders the four pages, 404, error boundary, `robots.txt`, and `sitemap.xml` to `out/` as directory indexes; GitHub Pages serves the static files with no Node.js runtime |
 | Rendering mode | Static export only | Next.js server-only features and PPR/cache/prefetch flags that reject `output: "export"` are not enabled; `app/robots.ts` and `app/sitemap.ts` declare `dynamic = "force-static"` |
-| Node.js | Node.js 24 LTS in `.nvmrc`; `engines.node >=24.0.0` | CI installs Node 24 and caches npm; the production host needs no Node runtime |
+| Node.js | Node.js 24 LTS in `.nvmrc`; `engines.node >=24.0.0` | CI installs Node 24 and caches npm; GitHub Pages serves static files without a Node runtime |
 | Backend | None | No auth, database, API routes, or checkout |
 | Verification | `lint`, self-contained `typecheck` (`next typegen && tsc --noEmit`), and static-export `build` scripts exist; no test framework | CI runs `npm ci`, lint, typecheck, and build; static-output checks act as the build gate |
-| CI/CD | `.github/workflows/ci-cd.yml` and `.github/actions/rollout` | PR verification, artifact promotion from `master`, protected `production` rollout over SSH, smoke checks, and rollback; see [CI_CD.md](./CI_CD.md) |
+| CI/CD | `.github/workflows/ci-cd.yml` | PR verification, verified static artifact upload, and official GitHub Pages deployment from `main`; see [CI_CD.md](./CI_CD.md) |
 | Icons | `lucide-react` is installed | Use named imports only; decorative icons `aria-hidden`, icon-only controls need `aria-label` |
 
 The architecture is intentionally small. The goal is a polished marketing site that demonstrates correct boundaries, tokens, accessibility, and responsive behavior, not a miniature SaaS product.
@@ -50,7 +50,7 @@ Browser
           └─ SiteFooter
 ```
 
-There is no API layer. Content is local, typed, and static. The only browser state is navigation visibility and the selected billing period. `next build` emits the whole shell as static files in `out/`; Nginx serves them from the host's `current` release symlink, so no Node.js process runs in production.
+There is no API layer. Content is local, typed, and static. The only browser state is navigation visibility and the selected billing period. `next build` emits the whole shell as static files in `out/`; GitHub Pages serves the uploaded artifact with no Node.js process in production.
 
 ## 3. Route map
 
@@ -75,7 +75,7 @@ Every page, section, and content component is a Server Component by default. Com
 
 ### Static export
 
-`next.config.ts` sets `output: "export"`, so every page and metadata route is rendered at build time into `out/`. The marketing pages must remain prerenderable:
+`next.config.ts` sets `output: "export"`, so every page and metadata route is rendered at build time into `out/`. For GitHub Pages, `next.config.ts` also reads `basePath` from `NEXT_PUBLIC_BASE_PATH` and sets `trailingSlash: true`: the workflow passes `/<repo>` for project sites (empty for `<owner>.github.io` sites), so exported links, CSS, JavaScript, and fonts live under `/focus-flow/` and pages emit `features/index.html`, `pricing/index.html`, and `about/index.html` for trailing-slash routes. `public/.nojekyll` is copied into the export so `_next/` assets are served directly. The marketing pages must remain prerenderable:
 
 - No `cookies()`, `headers()`, `searchParams`, or request-time data.
 - No `Date.now()`, `Math.random()`, or locale-dependent output during render.
@@ -599,7 +599,7 @@ Interactive components must have visible hover, focus, active, and disabled stat
 | Dev server | `npm run dev` | Visual and keyboard checks |
 | Accessibility | Browser Lighthouse / axe | Page QA gates and final audit |
 | Responsive | Browser at 320/768/1024/1440 | Page QA gates and final audit |
-| CI/CD | `.github/workflows/ci-cd.yml` | PRs to `master` and pushes to `master`; see [CI_CD.md](./CI_CD.md) for deployment, rollback, and host setup |
+| CI/CD | `.github/workflows/ci-cd.yml` | PRs to `main`, pushes to `main`, and manual dispatch from `main`; see [CI_CD.md](./CI_CD.md) for GitHub Pages setup, deployment, and recovery |
 
 No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the project later needs automated component tests, that is a separate decision with its own trade-offs. The automated CI gate is therefore `npm ci`, lint, route-aware type checking, the static-export build, and static-output checks.
 
@@ -624,8 +624,8 @@ No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the
 | Cap display type at 76 px | A larger 84 px+ hero | Keeps the day-plan artifact in the first viewport | Slightly less dramatic headline |
 | Two-font system: Newsreader + Geist Sans | A third monospace family for timestamps and labels | One family pair covers display, editorial emphasis, body, labels, and metrics; monospace was reading as code rather than as a quiet field note | Less visual distinction between labels and body; hierarchy must come from size, weight, tracking, and color |
 | Separate `--color-danger` token | Reuse the clay accent for errors | Clay is an annotation color; errors need their own semantic token | One more token to maintain |
-| Static export to a self-managed Nginx host | Self-managed Node server (`next start`), static hosting/CDN | All routes are build-time static; no production Node runtime; atomic release/rollback over SSH | Next.js server-only features and flags incompatible with `output: "export"` are unavailable; Nginx must map clean URLs and the 404 page |
-| GitHub Actions CI/CD with one local rollout action | `workflow_run` deploy workflow, third-party deploy actions, Vercel or another managed platform | Build once on `master`, promote the same artifact behind a protected `production` environment, one shared rollout implementation, no extra dependencies | GitHub environment/branch protection and host provisioning are manual; live rollout needs a real host |
+| Static export to GitHub Pages | Self-managed Node server (`next start`), self-managed Nginx, object storage/CDN | All routes are build-time static; no production Node runtime; no separate host or credentials; official Pages actions handle publishing | Requires project-site `basePath` and `trailingSlash`, has no custom response headers, and relies on GitHub Pages settings; Next.js server-only features and flags incompatible with `output: "export"` are unavailable |
+| GitHub Actions CI/CD with official Pages actions | Separate `workflow_run` deploy workflow, third-party deploy actions, Vercel or another managed platform, self-managed SSH rollout | Build once on `main`, upload `out/` as the Pages artifact, deploy from a least-privilege scoped job, no extra dependencies or deployment secrets | GitHub Pages must be enabled once in repository settings; custom domain, caching headers, and on-host rollback are outside this workflow |
 
 ## 14. Risks and mitigations
 
@@ -646,8 +646,8 @@ No test runner, Storybook, Prettier, or extra lint plugin is added in v1. If the
 | Over-abstraction of UI primitives | Add a primitive only after a second real use |
 | Next.js 16 API differences | Read the versioned docs in `node_modules/next/dist/docs/` before each implementation phase |
 | Static export removes server-only Next.js features | Keep request-time data out of the marketing site; choose a Node/serverless target in a new change if dynamic features are needed |
-| Production host, SSH, or Nginx configuration drifts | Follow the host layout and Nginx rules in [CI_CD.md](./CI_CD.md); strict host-key checking, smoke checks, automatic restore, and the manual rollback runbook contain mistakes |
-| Deployment credentials leak or are lost | Scope secrets to the `production` environment, keep workflow token permissions read-only, use temporary mode-600 SSH files, and follow the rotation procedure in [CI_CD.md](./CI_CD.md) |
+| GitHub Pages base path, trailing-slash behavior, or `404.html` drifts | Keep `NEXT_PUBLIC_BASE_PATH` wired from the workflow, `trailingSlash: true`, and static-output checks for directory indexes; follow [CI_CD.md](./CI_CD.md) |
+| Deployment token overreach or broken Pages publication | Keep workflow defaults read-only, grant `pages: write` and `id-token: write` only to `deploy`, use official pinned actions, and verify Pages is set to GitHub Actions |
 | Scope creep into auth, CMS, blog, or dark mode | Keep the non-goals visible in the brief and plan |
 
 ## 15. Deferred work

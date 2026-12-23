@@ -69,33 +69,35 @@ npm run build
 npx serve out
 ```
 
-Production serves `out/` from Nginx. The [CI/CD runbook](docs/CI_CD.md) covers
-the host layout, clean-URL and caching rules, smoke checks, and rollback.
+Production is deployed to GitHub Pages by GitHub Actions. Local builds without
+`NEXT_PUBLIC_BASE_PATH` keep root-relative URLs; the workflow sets that variable
+to `/<repo>` for project Pages sites so assets and links resolve under
+`https://<owner>.github.io/<repo>/`. The [CI/CD runbook](docs/CI_CD.md) covers
+Pages setup, base-path behavior, verification, and rollback.
 
 ## CI/CD
 
 GitHub Actions runs lint, route-aware type checking, and a production static
-build for every pull request targeting `master` and every push to `master`.
-A successful `master` run uploads the verified `out/` artifact as
-`static-site-<commit-sha>`. The `deploy` job then waits for approval in the
-protected `production` environment, downloads that exact same-run artifact,
-and rolls it out over pinned SSH with atomic release switching, HTTP smoke
-checks, and automatic rollback. Manual rollback is a `workflow_dispatch` of the
-same workflow with a full commit SHA; it does not rebuild or download an
-artifact.
+build for every pull request targeting `main` and every push to `main`.
+Pull-request runs never upload a deployable artifact. A successful non-PR run
+from `main` uploads the verified `out/` directory as the `github-pages`
+artifact, then the `deploy` job publishes it with the official GitHub Pages
+actions to the `github-pages` environment. The workflow can also be dispatched
+manually from `main`.
 
 - Workflow: `.github/workflows/ci-cd.yml`
-- Shared rollout action: `.github/actions/rollout`
-- Setup, required environment variables/secrets, Nginx configuration, key
-  rotation, retention, and troubleshooting: [`docs/CI_CD.md`](docs/CI_CD.md)
+- One-time repository setup: **Settings → Pages → Build and deployment → Source
+  → GitHub Actions**
+- Base-path, deployment, rollback, and troubleshooting details:
+  [`docs/CI_CD.md`](docs/CI_CD.md)
 
-No hosting provider is assumed; the production host, SSH account, domain, and
-TLS are configured outside the repository.
+No deployment secrets or variables are required; GitHub Pages hosts the static
+export under the repository's Pages URL.
 
 ## Structure
 
 ```text
-.github/             CI/CD workflow and local rollout action
+.github/             CI/CD workflow
 app/                 Routes, layout, metadata routes, 404 and error states
 components/site/     Header, footer, mobile nav, skip link, wordmark
 components/ui/       Button, container, section, heading, eyebrow, surface
@@ -110,9 +112,8 @@ Server Component at build time.
 
 ## Docs
 
-- [`docs/CI_CD.md`](docs/CI_CD.md) — GitHub Actions CI/CD, `production`
-  environment setup, host layout, Nginx configuration, rollback, key rotation,
-  and troubleshooting
+- [`docs/CI_CD.md`](docs/CI_CD.md) — GitHub Actions CI/CD, GitHub Pages setup,
+  base-path behavior, deployment, rollback, and troubleshooting
 - [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md) — audience, voice, page
   requirements, and the patterns this site deliberately rejects
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — stack decisions, client
